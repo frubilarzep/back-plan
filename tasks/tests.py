@@ -226,13 +226,13 @@ class TaskAPITests(TestCase):
 
     def test_suggest_subtasks_timeout_returns_504(self):
         task = Task.objects.create(owner=self.user, title='Tarea lenta')
-        with patch('tasks.views.suggest_subtasks_for_task', side_effect=TimeoutError):
+        with patch('tasks.agent.suggest_subtasks_for_task', side_effect=TimeoutError):
             resp = self.client.post(f'/api/tasks/{task.id}/suggest-subtasks/')
         self.assertEqual(resp.status_code, status.HTTP_504_GATEWAY_TIMEOUT)
 
     def test_suggest_subtasks_runtime_error_returns_503(self):
         task = Task.objects.create(owner=self.user, title='Tarea con error')
-        with patch('tasks.views.suggest_subtasks_for_task', side_effect=RuntimeError('sin cuota')):
+        with patch('tasks.agent.suggest_subtasks_for_task', side_effect=RuntimeError('sin cuota')):
             resp = self.client.post(f'/api/tasks/{task.id}/suggest-subtasks/')
         self.assertEqual(resp.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
         self.assertIn('detail', resp.data)

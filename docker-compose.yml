@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-back_plan}
+      POSTGRES_USER: ${POSTGRES_USER:-back_plan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-back_plan}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -44,6 +45,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # Terceros
     'rest_framework',
+    'rest_framework_simplejwt',
     'corsheaders',
     'drf_spectacular',
     # Locales
@@ -155,6 +157,12 @@ SESSION_COOKIE_SECURE = env.bool('SECURE_COOKIES', default=not DEBUG)
 CSRF_COOKIE_SECURE = env.bool('SECURE_COOKIES', default=not DEBUG)
 
 REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        # El front envía "Authorization: Bearer <access>"
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        # Para la API navegable estando logueado en el admin
+        'rest_framework.authentication.SessionAuthentication',
+    ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ],
@@ -167,4 +175,13 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'API de tareas con subtareas sugeridas por IA.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+}
+
+# JWT: el front guarda solo el access token y vuelve al login ante un 401,
+# así que el access dura una jornada; el refresh queda disponible a futuro.
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=env.int('JWT_ACCESS_MINUTES', default=8 * 60)),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=env.int('JWT_REFRESH_DAYS', default=7)),
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'UPDATE_LAST_LOGIN': True,
 }

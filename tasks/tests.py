@@ -195,7 +195,8 @@ class TaskAPITests(TestCase):
     def test_unauthenticated_request_rejected(self):
         self.client.force_authenticate(user=None)
         resp = self.client.get('/api/tasks/')
-        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        # 401 (no 403): con JWT el front usa el 401 para volver al login
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_title_blank_returns_400(self):
         resp = self.client.post('/api/tasks/', {'title': '   '})

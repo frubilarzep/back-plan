@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'corsheaders',
     # Locales
     'core',
+    'tasks',
 ]
 
 MIDDLEWARE = [

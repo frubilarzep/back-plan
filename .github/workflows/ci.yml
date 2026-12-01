@@ -137,7 +137,8 @@ jobs:
           COMPOSE="docker compose -f docker-compose.prod.yml"
           $COMPOSE pull back
           $COMPOSE up -d db
-          $COMPOSE run --rm back python manage.py migrate --noinput
+          # -T y </dev/null: si no, 'run' consume el resto de este script (que llega por stdin)
+          $COMPOSE run --rm -T back python manage.py migrate --noinput </dev/null
           $COMPOSE up -d --remove-orphans
           docker logout ghcr.io
           docker image prune -f

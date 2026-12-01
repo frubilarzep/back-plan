@@ -1,8 +1,11 @@
 name: CI/CD
 
+# Estrategia:
+# - PR a cualquier rama y push a main → solo CI
+# - push a production (merge de un PR a production) → CI + deploy al droplet
 on:
   push:
-    branches: [main]
+    branches: [main, production]
   pull_request:
 
 concurrency:
@@ -73,7 +76,7 @@ jobs:
   deploy:
     name: Deploy al droplet
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -134,7 +137,8 @@ jobs:
           COMPOSE="docker compose -f docker-compose.prod.yml"
           $COMPOSE pull back
           $COMPOSE up -d db
-          $COMPOSE run --rm back python manage.py migrate --noinput
+          # -T y </dev/null: si no, 'run' consume el resto de este script (que llega por stdin)
+          $COMPOSE run --rm -T back python manage.py migrate --noinput </dev/null
           $COMPOSE up -d --remove-orphans
           docker logout ghcr.io
           docker image prune -f

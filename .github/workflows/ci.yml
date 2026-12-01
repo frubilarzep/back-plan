@@ -1,0 +1,149 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  DEPLOY_DIR: /opt/planok
+
+jobs:
+  test:
+    name: Tests (Django + PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: back_plan
+          POSTGRES_USER: back_plan
+          POSTGRES_PASSWORD: back_plan
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U back_plan"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DEBUG: "False"
+      SECRET_KEY: ci-only-not-secret
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DATABASE_URL: postgres://back_plan:back_plan@localhost:5432/back_plan
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Migraciones pendientes
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Collectstatic
+        run: python manage.py collectstatic --noinput
+
+      - name: Migrar
+        run: python manage.py migrate --noinput
+
+      - name: Tests
+        run: python manage.py test --noinput
+
+  deploy:
+    name: Deploy al droplet
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build y push de imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Configurar SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DROPLET_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.DROPLET_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Copiar archivos de deploy
+        run: |
+          scp deploy/docker-compose.prod.yml deploy/nginx.conf \
+            "${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${DEPLOY_DIR}/"
+
+      - name: Levantar nueva versión
+        run: |
+          ssh "${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}" \
+            DEPLOY_DIR="$DEPLOY_DIR" \
+            NEW_IMAGE="${IMAGE}:${GITHUB_SHA}" \
+            GH_ACTOR="${{ github.actor }}" \
+            GH_TOKEN="${{ secrets.GITHUB_TOKEN }}" \
+            'bash -s' <<'EOF'
+          set -euo pipefail
+          cd "$DEPLOY_DIR"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+          sed -i '/^BACK_IMAGE=/d' .env
+          echo "BACK_IMAGE=$NEW_IMAGE" >> .env
+          COMPOSE="docker compose -f docker-compose.prod.yml"
+          $COMPOSE pull back
+          $COMPOSE up -d db
+          $COMPOSE run --rm back python manage.py migrate --noinput
+          $COMPOSE up -d --remove-orphans
+          docker logout ghcr.io
+          docker image prune -f
+          EOF
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS "http://${{ secrets.DROPLET_HOST }}/api/health/"; then exit 0; fi
+            sleep 3
+          done
+          echo "Health check falló" && exit 1

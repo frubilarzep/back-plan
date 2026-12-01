@@ -1,0 +1,20 @@
+# Caddy obtiene y renueva solo los certificados de Let's Encrypt.
+# Requiere que ambos dominios apunten al droplet y los puertos 80/443 abiertos.
+
+# Frontend React (SPA): archivos subidos por el deploy de front-plan
+planok.frubilarz.cl {
+	encode zstd gzip
+	root * /srv/front
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	try_files {path} /index.html
+	file_server
+}
+
+# Backend Django (API, admin y estáticos vía whitenoise)
+apiplanok.frubilarz.cl {
+	encode zstd gzip
+	reverse_proxy back:8000
+}

@@ -146,8 +146,12 @@ MAILERS = {
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=['http://localhost:5173'])
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 
-# Detrás de nginx: respetar el esquema original (http/https) del request
+# Detrás de Caddy (TLS): respetar el esquema original (http/https) del request
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# En producción (DEBUG=False) las cookies solo viajan por HTTPS
+SESSION_COOKIE_SECURE = env.bool('SECURE_COOKIES', default=not DEBUG)
+CSRF_COOKIE_SECURE = env.bool('SECURE_COOKIES', default=not DEBUG)
 
 REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [

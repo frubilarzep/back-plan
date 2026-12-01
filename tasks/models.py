@@ -76,7 +76,7 @@ class AgentRun(models.Model):
         on_delete=models.CASCADE,
         related_name='agent_runs',
     )
-    model = models.CharField(max_length=100, default='llama-3.3-70b-versatile')
+    model = models.CharField(max_length=100, default='openai/gpt-oss-120b')
     # {title, description}
     input = models.JSONField()
     # {category, subtasks, reasoning}; NULL si la llamada falló

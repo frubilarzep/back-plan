@@ -64,6 +64,9 @@ class TaskViewSet(viewsets.ModelViewSet):
         ]
         Subtask.objects.bulk_create(new_subtasks)
 
+        # Re-fetch para limpiar el caché del ORM y devolver las subtareas recién creadas
+        task = Task.objects.prefetch_related("subtasks").get(pk=task.pk)
+
         return Response(
             TaskSerializer(task, context={"request": request}).data,
             status=status.HTTP_201_CREATED,

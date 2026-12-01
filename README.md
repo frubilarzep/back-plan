@@ -24,6 +24,11 @@ python manage.py runserver
 
 - API: http://localhost:8000/api/health/
 - Admin: http://localhost:8000/admin/
+- Swagger UI: http://localhost:8000/api/docs/
+- ReDoc: http://localhost:8000/api/redoc/
+- Schema OpenAPI: http://localhost:8000/api/schema/
+
+Para regenerar el schema como archivo: `python manage.py spectacular --file schema.yml --validate`
 
 ## Tests
 

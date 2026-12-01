@@ -18,6 +18,7 @@ permissions:
 env:
   IMAGE: ghcr.io/${{ github.repository }}
   DEPLOY_DIR: /opt/planok
+  HEALTH_URL: https://apiplanok.frubilarz.cl/api/health/
 
 jobs:
   test:
@@ -118,7 +119,7 @@ jobs:
 
       - name: Copiar archivos de deploy
         run: |
-          scp deploy/docker-compose.prod.yml deploy/nginx.conf \
+          scp deploy/docker-compose.prod.yml deploy/Caddyfile \
             "${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${DEPLOY_DIR}/"
 
       - name: Levantar nueva versión
@@ -146,8 +147,9 @@ jobs:
 
       - name: Smoke test
         run: |
-          for i in $(seq 1 10); do
-            if curl -fsS "http://${{ secrets.DROPLET_HOST }}/api/health/"; then exit 0; fi
-            sleep 3
+          # Margen para que Caddy emita el certificado en el primer deploy
+          for i in $(seq 1 20); do
+            if curl -fsS "$HEALTH_URL"; then exit 0; fi
+            sleep 5
           done
           echo "Health check falló" && exit 1
